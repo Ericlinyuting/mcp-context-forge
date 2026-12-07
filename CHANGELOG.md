@@ -13,6 +13,10 @@
 
 - **Role management requires `admin.user_management` and permission containment** - `POST /rbac/roles`, `PUT /rbac/roles/{role_id}` and `DELETE /rbac/roles/{role_id}` now require `admin.user_management`. Before, any administration permission (`admin.security_audit`, `admin.system_config`) satisfied these routes. Role create, update, delete, assign and revoke now also require the caller to hold every effective permission of the role, including permissions inherited through `inherits_from`. Only a `*` holder can manage a role that contains `*`. A failed check returns 403. Operators should review custom roles that a non-platform-admin created or changed, and check them for `*`, `admin.*` permissions or an `inherits_from` parent with high privileges.
 
+### Added
+
+- **Typed A2A task route responses** ([#7796](https://github.com/IBM/mcp-context-forge/issues/7796)) - The task list, task read, cancel and push notification config routes under `/v1/a2a/{agent_id}/tasks` now declare response models, so OpenAPI describes them and a generated client produces a model. Every task response adds `status.timestamp` (the state change time), `metadata.severity`, `metadata.createdAt` and, for a terminal task, `metadata.completedAt`. `severity` is one of `success`, `info`, `warning` and `error`. The gateway sets it from the task state in one map, `task_state_severity()` in `a2a_protocol.py`. Existing response fields and values do not change. The internal routes behave as before. Time values use the `Z` suffix for UTC.
+
 ### Changed
 
 - **Breaking: compliance and gateway ownership transfer need a specific permission** - `/compliance/*` routes now require `admin.security_audit`. `POST /admin/gateways/{gateway_id}/transfer-ownership` now requires `admin.user_management`. Before, any administration permission satisfied these routes. Grant the specific permission to delegates that use them. The `require_admin_permission()` decorator is removed.

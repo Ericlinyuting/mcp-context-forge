@@ -11,6 +11,14 @@
 
 ### Changed
 
+- **Bundled nginx derives the forwarded origin from the incoming connection.** It sends its local scheme as
+  `X-Forwarded-Proto` and clears inbound `X-Forwarded-Host`. The gateway accepts one HTTP protocol value of
+  `http` or `https` from an allowlisted proxy and ignores invalid, repeated, or list values.
+  If external TLS termination sends HTTP to bundled nginx, route HTTPS into nginx where available.
+  On OpenShift, use a re-encrypt Route. To keep the HTTP hop, use a custom nginx configuration that
+  accepts origin headers only from identified ingress peers. Configure those peers to replace incoming
+  origin values and send one valid protocol value. See the [Compose TLS guide](docs/docs/deployment/compose.md#external-tls-termination).
+
 - **Breaking: a changed Agent Card waits for apply or reject** ([#7661](https://github.com/IBM/mcp-context-forge/issues/7661)) - `POST /a2a/{agent_id}/card` no longer stores a changed card as the current card. The response `status` is now `pending` instead of `updated`. `version` is the applied version, `pendingVersion` is the new version, and `changedKeys` lists dotted paths such as `capabilities.streaming` instead of top-level keys. The refresh also clears `unverified` and `drifted` as described in the A2A guide, so the route does not only read the agent row. This is deliberate: a changed card must not become current without a decision, because the card controls how the gateway calls the agent. Clients that read `updated` must read `pending` and call `POST /a2a/{agent_id}/card/apply` with `{"version": N}`, or `POST /a2a/{agent_id}/card/reject`. `GET /a2a/{agent_id}/stored-card/pending` returns the pending card beside the current card. `GET /a2a/{agent_id}/stored-card/versions` and `stored-card?version=N` read applied versions. Apply updates `endpoint_url`, `protocol_version`, `capabilities` and `skills`, runs the UAID allowlist check, updates the linked tool, and refuses an endpoint on another origin when the agent has credentials. A failed database write returns 500. The agent read has the new fields `drifted` and `unverified`. The extended card is outside the pending flow. The gateway stores it at once and keeps the newest `A2A_CARD_RETAINED_VERSIONS` rows. New settings: `A2A_CARD_RETAINED_VERSIONS` (1 to 1000, default 10), `A2A_CARD_SYNC_ENABLED` (default `false`) and `A2A_CARD_SYNC_INTERVAL` (60 to 604800 seconds, default 3600). Alembic revision `c4e8a1d7f2b9` adds `a2a_agent_cards.status`, a unique index for one pending public card per agent, `a2a_agents.drifted` and `a2a_agents.unverified`. Its downgrade deletes every card that is not applied.
 
 ### Fixed
